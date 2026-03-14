@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MetroControl</title>
+  
+  <!-- Carrega o Tailwind CSS para o estilo que você usou funcionar -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Carrega o Babel para traduzir o código React (JSX) para o navegador ler -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Estilos extras que o seu código usa (scrollbars personalizadas) -->
+  <style>
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .hide-arrows::-webkit-outer-spin-button, .hide-arrows::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .hide-arrows { -moz-appearance: textfield; }
+  </style>
+</head>
+<body>
+  <!-- Onde o seu App vai ser renderizado -->
+  <div id="root"></div>
+
+  <!-- Seu código React começa aqui -->
+  <script type="text/babel" data-type="module">
+    import React, { useState, useRef, useEffect, Fragment } from 'https://esm.sh/react@18';
+    import { createRoot } from 'https://esm.sh/react-dom@18/client';
+    import { 
+      Wrench, Plus, Search, Calendar, AlertCircle, 
+      CheckCircle, Clock, Edit2, Trash2, X, FileText, 
+      Settings, UploadCloud, LayoutDashboard,
+      Eye, Paperclip, Printer, RotateCw, History, Target, Link as LinkIcon,
+      PieChart, BarChart2, Sliders, Activity, ChevronRight, Truck,
+      Compass, Maximize2, Crosshair, Gauge, Ruler, Layers, TrendingUp, Minus, ClipboardList
+    } from 'https://esm.sh/lucide-react@0.292.0';
+
+    // Categorias do sistema
+    const CATEGORIES = [
+      { id: 'micrometros', label: 'Micrômetros', icon: Compass },
+      { id: 'hastes', label: 'Hastes', icon: Maximize2 },
+      { id: 'subitos', label: 'Súbitos', icon: Crosshair },
+      { id: 'relogios', label: 'Relógios', icon: Gauge },
+      { id: 'paquimetros', label: 'Paquímetros', icon: Ruler },
+      { id: 'medidor_camada', label: 'Medidores de Camada', icon: Layers },
+      { id: 'rugosimetros', label: 'Rugosímetros', icon: TrendingUp },
+      { id: 'outros', label: 'Outros', icon: Wrench }
+    ];
+
+    // Dados iniciais de exemplo
+    const MOCK_DATA = [
+      {
+        id: '1', categoryId: 'micrometros', name: 'Micrômetro Externo', capacity: '0-25mm', identification: 'MC-01', linkedTags: 'HP-25, HP-50',
+        precision: '0.01', uncertainty: '0.003', certificate: 'CERT-2026-001', certificateFile: { name: 'CERT-MC01-2026.pdf', url: '#' },
+        calibrationDate: '2026-01-10', validityYears: '1', dueDate: '2027-01-10', observations: 'Uso exclusivo na linha de montagem A.', inCalibration: false,
+        history: [
+          { id: 'h1', certificate: 'CERT-2025-112', certificateFile: { name: 'CERT-MC01-2025.pdf', url: '#' }, calibrationDate: '2025-01-10', dueDate: '2026-01-10' },
+          { id: 'h2', certificate: 'CERT-2024-085', certificateFile: { name: 'CERT-MC01-2024.pdf', url: '#' }, calibrationDate: '2024-01-10', dueDate: '2025-01-10' }
+        ]
+      },
+      {
+        id: '2', categoryId: 'micrometros', name: 'Micrômetro Interno', capacity: '50-75mm', identification: 'MC-02', linkedTags: '',
+        precision: '0.001', uncertainty: '0.002', certificate: 'CERT-2025-342', certificateFile: { name: 'Laudo_MC02_Int.pdf', url: '#' },
+        calibrationDate: '2025-02-15', validityYears: '1', dueDate: '2026-02-15', observations: 'Atenção ao tambor, leve desgaste na pintura.', inCalibration: false, history: []
+      },
+      {
+        id: '3', categoryId: 'micrometros', name: 'Micrômetro de Profundidade', capacity: '0-100mm', identification: 'MC-03', linkedTags: '',
+        precision: '0.01', uncertainty: '0.005', certificate: 'CERT-2025-450', certificateFile: null,
+        calibrationDate: '2025-03-20', validityYears: '1', dueDate: '2026-03-20', observations: 'Acompanha jogo de hastes completo.', inCalibration: false, history: []
+      },
+      {
+        id: '4', categoryId: 'hastes', name: 'Haste Padrão', capacity: '25mm', identification: 'HP-25', linkedTags: 'MC-01',
+        precision: '-', uncertainty: '0.001', certificate: 'CERT-2025-990', certificateFile: { name: 'CERT_HP25_v1.pdf', url: '#' },
+        calibrationDate: '2025-08-10', validityYears: '2', dueDate: '2027-08-10', observations: 'Guardada no estojo do MC-01.', inCalibration: false, history: []
+      },
+      {
+        id: '5', categoryId: 'hastes', name: 'Haste Padrão', capacity: '50mm', identification: 'HP-50', linkedTags: 'MC-01',
+        precision: '-', uncertainty: '0.001', certificate: 'CERT-2024-123', certificateFile: { name: 'CERT_HP50_v1.pdf', url: '#' },
+        calibrationDate: '2024-11-05', validityYears: '2', dueDate: '2026-11-05', observations: '', inCalibration: false, history: []
+      },
+      {
+        id: '6', categoryId: 'subitos', name: 'Súbito', capacity: '18-35mm', identification: 'SB-01', linkedTags: '',
+        precision: '0.01', uncertainty: '0.004', certificate: 'CERT-2026-050', certificateFile: { name: 'Laudo_SB01.pdf', url: '#' },
+        calibrationDate: '2026-02-01', validityYears: '1', dueDate: '2027-02-01', observations: 'Usado em conjunto com RC-05.', inCalibration: false,
+        history: [ { id: 'h3', certificate: 'CERT-2025-044', certificateFile: null, calibrationDate: '2025-02-01', dueDate: '2026-02-01' } ]
+      },
+      {
+        id: '7', categoryId: 'subitos', name: 'Súbito', capacity: '50-160mm', identification: 'SB-02', linkedTags: '',
+        precision: '0.01', uncertainty: '0.005', certificate: 'CERT-2025-220', certificateFile: { name: 'Laudo_SB02.pdf', url: '#' },
+        calibrationDate: '2025-03-15', validityYears: '1', dueDate: '2026-03-15', observations: 'Falta a ponta de 55mm no estojo.', inCalibration: false, history: []
+      },
+      {
+        id: '8', categoryId: 'relogios', name: 'Relógio Comparador Centesimal', capacity: '0-10mm', identification: 'RC-05', linkedTags: '',
+        precision: '0.01', uncertainty: '0.003', certificate: 'CERT-2026-110', certificateFile: { name: 'CERT_RC05_2026.pdf', url: '#' },
+        calibrationDate: '2026-01-20', validityYears: '1', dueDate: '2027-01-20', observations: 'Vidro trocado recentemente.', inCalibration: false,
+        history: [ { id: 'h4', certificate: 'CERT-2025-890', certificateFile: null, calibrationDate: '2025-01-20', dueDate: '2026-01-20' } ]
+      },
+      {
+        id: '9', categoryId: 'relogios', name: 'Relógio Apalpador', capacity: '0-0.8mm', identification: 'RA-02', linkedTags: '',
+        precision: '0.002', uncertainty: '0.002', certificate: 'CERT-2024-301', certificateFile: { name: 'CERT_RA02_2024.pdf', url: '#' },
+        calibrationDate: '2024-12-10', validityYears: '1', dueDate: '2025-12-10', observations: 'Reprovado no último uso prático. Aguardando manutenção.',
+        inCalibration: true, 
+        history: []
+      },
+      {
+        id: '10', categoryId: 'paquimetros', name: 'Paquímetro Digital', capacity: '150mm', identification: 'PQ-12', linkedTags: '',
+        precision: '0.01', uncertainty: '0.02', certificate: 'CERT-2026-045', certificateFile: { name: 'Laudo_PQ12_v2.pdf', url: '#' },
+        calibrationDate: '2026-02-15', validityYears: '1', dueDate: '2027-02-15', observations: 'Bateria modelo LR44.', inCalibration: false,
+        history: [ { id: 'h5', certificate: 'CERT-2025-045', certificateFile: { name: 'Laudo_PQ12_v1.pdf', url: '#' }, calibrationDate: '2025-02-15', dueDate: '2026-02-15' } ]
+      },
+      {
+        id: '11', categoryId: 'paquimetros', name: 'Paquímetro Analógico', capacity: '300mm', identification: 'PQ-15', linkedTags: '',
+        precision: '0.05', uncertainty: '0.05', certificate: 'CERT-2025-777', certificateFile: null,
+        calibrationDate: '2025-06-05', validityYears: '1', dueDate: '2026-06-05', observations: 'Uso na serralheria.', inCalibration: false, history: []
+      },
+      {
+        id: '12', categoryId: 'medidor_camada', name: 'Medidor de Espessura Base Ferrosa', capacity: '0-1000 µm', identification: 'MC-01-ESP', linkedTags: '',
+        precision: '1 µm', uncertainty: '2 µm', certificate: 'CERT-2025-882', certificateFile: { name: 'CERT_Espessura_F.pdf', url: '#' },
+        calibrationDate: '2025-09-10', validityYears: '1', dueDate: '2026-09-10', observations: 'Acompanha películas de calibração originais.', inCalibration: false, history: []
+      },
+      {
+        id: '13', categoryId: 'rugosimetros', name: 'Rugosímetro Portátil Digital', capacity: 'Ra 0.05-10µm', identification: 'RG-01', linkedTags: '',
+        precision: '0.001', uncertainty: '0.005', certificate: 'CERT-2026-003', certificateFile: { name: 'Cert_Rugosimetro.pdf', url: '#' },
+        calibrationDate: '2026-01-05', validityYears: '1', dueDate: '2027-01-05', observations: 'Ponta de diamante ultrassensível.', inCalibration: false, history: []
+      },
+      {
+        id: '14', categoryId: 'outros', name: 'Trena Metálica', capacity: '5m', identification: 'TR-05', linkedTags: '',
+        precision: '1.0', uncertainty: '0.5', certificate: 'CERT-2024-999', certificateFile: { name: 'Laudo_Trena_5m.pdf', url: '#' },
+        calibrationDate: '2024-05-20', validityYears: '2', dueDate: '2026-05-20', observations: 'Aferição a cada 2 anos.', inCalibration: false, history: []
+      },
+      {
+        id: '15', categoryId: 'outros', name: 'Calibrador Tampão P/NP', capacity: 'M10', identification: 'TP-M10', linkedTags: '',
+        precision: '-', uncertainty: '0.002', certificate: 'CERT-2025-012', certificateFile: null,
+        calibrationDate: '2025-01-10', validityYears: '1', dueDate: '2026-01-10', observations: 'Lado NP com pequeno risco.', inCalibration: false, history: []
+      }
+    ];
+
+    // Gerando mais de 40 instrumentos adicionais para demonstração
+    const generateMoreData = () => {
+      const categories = ['micrometros', 'paquimetros', 'relogios', 'outros', 'subitos'];
+      const baseNames = ['Micrômetro', 'Paquímetro Digital', 'Relógio Comparador', 'Calibrador de Rosca', 'Súbito Especial'];
+      const moreData = [];
+      for (let i = 16; i <= 55; i++) {
+        const month = (i % 12) + 1;
+        const year = i % 2 === 0 ? 2026 : 2027;
+        const formattedMonth = month.toString().padStart(2, '0');
+        
+        moreData.push({
+          id: i.toString(),
+          categoryId: categories[i % categories.length],
+          name: `${baseNames[i % baseNames.length]} Linha ${i}`,
+          capacity: `0-${(i % 5 + 1) * 25}mm`,
+          identification: `TAG-${i.toString().padStart(3, '0')}`,
+          linkedTags: '',
+          precision: '0.01',
+          uncertainty: '0.005',
+          certificate: `CERT-${year - 1}-0${i}`,
+          certificateFile: null,
+          calibrationDate: `${year - 1}-${formattedMonth}-15`,
+          validityYears: '1',
+          dueDate: `${year}-${formattedMonth}-15`,
+          observations: 'Adicionado para demonstração de volume.',
+          inCalibration: false,
+          history: []
+        });
+      }
+      return moreData;
+    };
+
+    MOCK_DATA.push(...generateMoreData());
+
+    function App() {
+      const [instruments, setInstruments] = useState(MOCK_DATA);
+      const [activeTab, setActiveTab] = useState(CATEGORIES[0].id);
+      const [searchTerm, setSearchTerm] = useState('');
+      const [currentView, setCurrentView] = useState('dashboard');
+      
+      const [alertDays, setAlertDays] = useState(30);
+
+      const [activeSetTags, setActiveSetTags] = useState([]);
+      const [scrollToTag, setScrollToTag] = useState(null);
+      const [highlightedTag, setHighlightedTag] = useState(null);
+      const [analyticsTab, setAnalyticsTab] = useState('global');
+      
+      const [showSchedule, setShowSchedule] = useState(false);
+      const [selectedGlobalStatus, setSelectedGlobalStatus] = useState(null);
+      
+      const [isModalOpen, setIsModalOpen] = useState(false);
+      const [editingId, setEditingId] = useState(null);
+      const [isRenewing, setIsRenewing] = useState(false);
+      const [itemToDelete, setItemToDelete] = useState(null);
+      const fileInputRef = useRef(null);
+
+      const [formData, setFormData] = useState({
+        name: '', capacity: '', identification: '', linkedTags: '', precision: '', 
+        uncertainty: '', certificate: '', certificateFile: null, calibrationDate: '', 
+        validityYears: '', dueDate: '', observations: '', categoryId: CATEGORIES[0].id, inCalibration: false
+      });
+
+      useEffect(() => {
+        if (searchTerm.trim() !== '') {
+          setActiveSetTags([]); 
+          const lowerSearch = searchTerm.toLowerCase();
+          const firstMatch = instruments.find(inst => 
+            inst.name.toLowerCase().includes(lowerSearch) ||
+            inst.identification.toLowerCase().includes(lowerSearch) ||
+            (inst.capacity && inst.capacity.toLowerCase().includes(lowerSearch)) ||
+            (inst.certificate && inst.certificate.toLowerCase().includes(lowerSearch))
+          );
+          if (firstMatch) setActiveTab(firstMatch.categoryId);
+        }
+      }, [searchTerm, instruments]);
+
+      const getStatus = (instrument) => {
+        if (instrument.inCalibration) {
+          return { label: 'Em Calibração', color: 'bg-purple-50 text-purple-700 border-purple-200', dot: 'bg-purple-500', icon: Truck };
+        }
+        if (!instrument.dueDate || isNaN(new Date(instrument.dueDate).getTime())) {
+          return { label: 'Desconhecido', color: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400', icon: AlertCircle };
+        }
+        
+        const dueDate = new Date(instrument.dueDate);
+        const today = new Date();
+        
+        dueDate.setHours(0,0,0,0);
+        today.setHours(0,0,0,0);
+        
+        const diffTime = dueDate.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+        
+        if (diffDays < 0) {
+          return { label: 'Vencido', color: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500', icon: AlertCircle };
+        } else if (diffDays <= alertDays) {
+          return { label: 'Prestes a Vencer', color: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500', icon: Clock };
+        } else {
+          return { label: 'Calibrado', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', icon: CheckCircle };
+        }
+      };
+
+      const filteredInstruments = instruments.filter(inst => {
+        if (activeSetTags.length > 0) return activeSetTags.includes(inst.identification.toUpperCase());
+
+        const matchesSearch = 
+          inst.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          inst.identification.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (inst.capacity && inst.capacity.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          (inst.certificate && inst.certificate.toLowerCase().includes(searchTerm.toLowerCase()));
+          
+        if (searchTerm.trim() !== '') return matchesSearch;
+        return inst.categoryId === activeTab;
+      });
+
+      const handleNavigateToTag = (tag) => {
+        const targetInst = instruments.find(i => i.identification.toUpperCase() === tag.toUpperCase());
+        if (targetInst) {
+          setCurrentView('dashboard'); 
+          setSearchTerm(''); 
+          setActiveSetTags([]); 
+          setActiveTab(targetInst.categoryId); 
+          setTimeout(() => setScrollToTag(targetInst.identification), 50);
+        } else {
+          alert(`O instrumento com código "${tag}" não foi encontrado.`);
+        }
+      };
+
+      useEffect(() => {
+        if (scrollToTag) {
+          let attempts = 0;
+          const tryScroll = () => {
+            const element = document.getElementById(`inst-${scrollToTag}`);
+            if (element) {
+              element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              setHighlightedTag(scrollToTag);
+              setTimeout(() => setHighlightedTag(null), 3000); 
+              setScrollToTag(null); 
+            } else {
+              attempts++;
+              if (attempts < 15) setTimeout(tryScroll, 100);
+              else setScrollToTag(null); 
+            }
+          };
+          tryScroll();
+        }
+      }, [scrollToTag]);
+
+      const handleInputChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => {
+          const newData = { ...prev, [name]: value };
+          if ((name === 'calibrationDate' || name === 'validityYears') && newData.calibrationDate && newData.validityYears) {
+            const [year, month, day] = newData.calibrationDate.split('-');
+            const newYear = parseInt(year) + parseInt(newData.validityYears);
+            const newDate = new Date(newYear, parseInt(month) - 1, parseInt(day));
+            const formattedYear = newDate.getFullYear();
+            const formattedMonth = String(newDate.getMonth() + 1).padStart(2, '0');
+            const formattedDay = String(newDate.getDate()).padStart(2, '0');
+            newData.dueDate = `${formattedYear}-${formattedMonth}-${formattedDay}`;
+          }
+          return newData;
+        });
+      };
+
+      const handleFileUpload = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const fileUrl = URL.createObjectURL(file);
+          setFormData(prev => ({ ...prev, certificateFile: { name: file.name, url: fileUrl } }));
+        }
+      };
+
+      const removeFile = () => {
+        setFormData(prev => ({ ...prev, certificateFile: null }));
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      };
+
+      const printShippingReportSafe = () => {
+        const sentInstruments = instruments.filter(i => i.inCalibration);
+        if (sentInstruments.length === 0) {
+          alert("Não existem equipamentos marcados como 'Em Calibração' no momento.");
+          return;
+        }
+        window.print();
+      };
+
+      const printScheduleSafe = () => {
+        window.print();
+      };
+
+      const handlePrintFile = (url) => {
+        if (url === '#') {
+          alert("Simulação: Arquivo de demonstração. Em produção abriria o PDF.");
+        } else {
+          window.open(url, '_blank');
+        }
+      };
+
+      const openModal = (instrument = null, renew = false) => {
+        if (instrument) {
+          if (renew) {
+            setFormData({
+              ...instrument, certificate: '', certificateFile: null, calibrationDate: '', dueDate: '', inCalibration: false
+            });
+            setIsRenewing(true);
+          } else {
+            setFormData(instrument);
+            setIsRenewing(false);
+          }
+          setEditingId(instrument.id);
+        } else {
+          setFormData({
+            name: '', capacity: '', identification: '', linkedTags: '', precision: '', uncertainty: '', certificate: '', certificateFile: null,
+            calibrationDate: '', validityYears: '', dueDate: '', observations: '', categoryId: activeTab, inCalibration: false
+          });
+          setEditingId(null);
+          setIsRenewing(false);
+        }
+        setIsModalOpen(true);
+      };
+
+      const closeModal = () => {
+        setIsModalOpen(false);
+        setEditingId(null);
+        setIsRenewing(false);
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const myNewTag = formData.identification.trim().toUpperCase();
+        let oldTags = [];
+        let myOldTag = '';
+
+        if (editingId) {
+          const oldInst = instruments.find(i => i.id === editingId);
+          if (oldInst) {
+            myOldTag = oldInst.identification.trim().toUpperCase();
+            if (oldInst.linkedTags) oldTags = oldInst.linkedTags.split(',').map(t => t.trim().toUpperCase()).filter(Boolean);
+          }
+        } else {
+          myOldTag = myNewTag;
+        }
+
+        const newTags = (formData.linkedTags || '').split(',').map(t => t.trim().toUpperCase()).filter(Boolean);
+        const tagsToAdd = newTags.filter(t => !oldTags.includes(t));
+        const tagsToRemove = oldTags.filter(t => !newTags.includes(t));
+
+        setInstruments(prev => {
+          let updated = [...prev];
+          updated = updated.map(inst => {
+            if (inst.id === editingId) return inst; 
+            const instTag = inst.identification.trim().toUpperCase();
+            let currentLinks = (inst.linkedTags || '').split(',').map(t => t.trim().toUpperCase()).filter(Boolean);
+            let changed = false;
+
+            if (tagsToAdd.includes(instTag)) {
+              if (!currentLinks.includes(myNewTag) && myNewTag !== '') {
+                currentLinks.push(myNewTag);
+                changed = true;
+              }
+            }
+            if (tagsToRemove.includes(instTag)) {
+              if (currentLinks.includes(myOldTag)) {
+                currentLinks = currentLinks.filter(t => t !== myOldTag);
+                changed = true;
+              }
+            }
+            if (myOldTag !== myNewTag && oldTags.includes(instTag)) {
+              if (currentLinks.includes(myOldTag)) {
+                currentLinks = currentLinks.filter(t => t !== myOldTag);
+                if (!currentLinks.includes(myNewTag) && myNewTag !== '') {
+                  currentLinks.push(myNewTag);
+                }
+                changed = true;
+              }
+            }
+            if (changed) return { ...inst, linkedTags: currentLinks.join(', ') };
+            return inst;
+          });
+
+          if (editingId) {
+            return updated.map(inst => {
+              if (inst.id === editingId) {
+                if (isRenewing) {
+                  const newHistoryItem = {
+                    id: Date.now().toString(), certificate: inst.certificate, certificateFile: inst.certificateFile,
+                    calibrationDate: inst.calibrationDate, dueDate: inst.dueDate
+                  };
+                  return { ...formData, id: editingId, history: [newHistoryItem, ...(inst.history || [])], inCalibration: false };
+                } else {
+                  return { ...formData, id: editingId, history: inst.history || [] };
+                }
+              }
+              return inst;
+            });
+          } else {
+            return [...updated, { ...formData, id: Date.now().toString(), history: [] }];
+          }
+        });
+        closeModal();
+      };
+
+      const confirmDelete = (id) => setItemToDelete(id);
+      const executeDelete = () => {
+        setInstruments(instruments.filter(inst => inst.id !== itemToDelete));
+        setItemToDelete(null);
+      };
+      const cancelDelete = () => setItemToDelete(null);
+
+      const toggleCalibrationStatus = (e, id, currentStatus) => {
+        e.stopPropagation(); 
+        setInstruments(prev => prev.map(inst => 
+          inst.id === id ? { ...inst, inCalibration: !currentStatus } : inst
+        ));
+      };
+
+      const LinkedTagsDisplay = ({ inst }) => {
+        const { linkedTags, categoryId } = inst;
+        if (categoryId !== 'micrometros' && categoryId !== 'hastes') return null;
+        if (!linkedTags || typeof linkedTags !== 'string') return null;
+        
+        const tagsArray = linkedTags.split(',').map(t => t.trim()).filter(t => t !== '');
+        if (tagsArray.length === 0) return null;
+
+        if (categoryId === 'micrometros') {
+          if (activeSetTags.length > 0) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const myTag = inst.identification.toUpperCase();
+                  setActiveSetTags([myTag, ...tagsArray.map(t => t.toUpperCase())]);
+                  setSearchTerm('');
+                }}
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-2 py-0.5 rounded border border-indigo-700 transition-colors cursor-pointer shadow-sm"
+                title="Isolar a tabela para ver este conjunto completo"
+              >
+                <LinkIcon className="w-3 h-3" /> Ver Conjunto
+              </button>
+            </div>
+          );
+        }
+
+        if (categoryId === 'hastes') {
+          return (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {tagsArray.map(tag => (
+                <button
+                  key={tag} type="button" onClick={(e) => { e.stopPropagation(); handleNavigateToTag(tag); }}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded border border-indigo-200/60 transition-colors cursor-pointer group/linktag"
+                  title={`Ir para instrumento vinculado: ${tag}`}
+                >
+                  <LinkIcon className="w-3 h-3 text-indigo-400 group-hover/linktag:text-indigo-600" /> {tag}
+                </button>
+              ))}
+            </div>
+          );
+        }
+        return null;
+      };
+
+      const CertificatesGallery = () => {
+        const validInstruments = filteredInstruments.filter(i => 
+          i.certificateFile || (i.history && i.history.length > 0)
+        );
+
+        if (validInstruments.length === 0) {
+          return (
+            <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-slate-300 animate-in fade-in duration-500">
+              <div className="bg-slate-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                <FileText className="w-8 h-8 text-slate-400" />
+              </div>
+              <h3 className="text-lg font-medium text-slate-900">Nenhum certificado disponível</h3>
+              <p className="text-slate-500 max-w-sm mx-auto mt-2 text-sm">
+                Nenhum instrumento corresponde à sua busca ou possui histórico nesta categoria.
+              </p>
+            </div>
+          );
+        }
+
+        const categoriesToShow = CATEGORIES.filter(cat => validInstruments.some(inst => inst.categoryId === cat.id));
+
+        return (
+          <div className="space-y-8 animate-in fade-in duration-500">
+            {categoriesToShow.map(category => {
+              const categoryInstruments = validInstruments.filter(i => i.categoryId === category.id);
+
+              return (
+                <div key={category.id} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/60">
+                  <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2 border-b border-slate-100 pb-3">
+                    <div className="w-2 h-6 bg-blue-500 rounded-full"></div>
+                    {category.label}
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {categoryInstruments.map(inst => {
+                      const isHighlighted = highlightedTag === inst.identification;
+                      return (
+                      <div 
+                        key={inst.id} 
+                        id={`inst-${inst.identification}`} 
+                        className={`border rounded-2xl p-0 transition-all duration-500 relative overflow-hidden flex flex-col h-full ${
+                          isHighlighted 
+                            ? 'border-amber-400 bg-amber-50 ring-4 ring-amber-100 shadow-xl scale-[1.02] z-10' 
+                            : 'border-slate-200 hover:border-blue-300 hover:shadow-lg bg-white'
+                        }`}
+                      >
+                        <div className={`p-5 border-b ${isHighlighted ? 'border-amber-200 bg-amber-100/60' : 'border-slate-100 bg-slate-50/50'}`}>
+                          <div className="flex items-start gap-4">
+                            <div className={`p-3 rounded-xl shadow-sm ${isHighlighted ? 'bg-amber-200 text-amber-700' : 'bg-blue-100 text-blue-600'}`}>
+                              <Wrench className="w-6 h-6" />
+                            </div>
+                            <div className="flex-1 pr-2">
+                              <h4 className="font-bold text-slate-900 text-base leading-tight mb-1" title={inst.name}>{inst.name}</h4>
+                              <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                <span className="text-xs font-mono font-semibold text-slate-600 bg-slate-200/70 px-2 py-0.5 rounded-md border border-slate-300/50">{inst.identification}</span>
+                                {inst.capacity && (
+                                  <span className="text-xs font-bold text-blue-700 bg-blue-100/60 px-2 py-0.5 rounded border border-blue-200/50">
+                                    {inst.capacity}
+                                  </span>
+                                )}
+                              </div>
+                              <LinkedTagsDisplay inst={inst} />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="p-5 flex-1">
+                          {(() => {
+                            const status = getStatus(inst);
+                            const IconCmp = status.icon;
+
+                            return (
+                              <>
+                                <h5 className={`text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5 ${status.color.split(' ')[0]} ${status.color.split(' ')[1]}`}>
+                                  <IconCmp className="w-3.5 h-3.5" /> Certificado Vigente ({status.label})
+                                </h5>
+                                
+                                {inst.certificateFile ? (
+                                  <div className={`group relative border rounded-xl p-3 flex items-center gap-3 ${status.color.split(' ')[2]} ${status.color.split(' ')[0]}`}>
+                                     <div className="absolute top-1/2 -translate-y-1/2 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1.5">
+                                      <a href={inst.certificateFile.url} target="_blank" rel="noreferrer" className="bg-white border border-slate-200 p-1.5 rounded-md text-blue-600 hover:text-blue-800 shadow-sm" title="Visualizar PDF"><Eye className="w-3.5 h-3.5" /></a>
+                                      <button onClick={() => handlePrintFile(inst.certificateFile.url)} className="bg-white border border-slate-200 p-1.5 rounded-md text-slate-600 hover:text-slate-900 shadow-sm" title="Imprimir PDF"><Printer className="w-3.5 h-3.5" /></button>
+                                    </div>
+                                    
+                                    <FileText className={`w-8 h-8 shrink-0 ${status.color.split(' ')[1]}`} />
+                                    <div className="flex flex-col overflow-hidden pr-20">
+                                      <span className="font-bold text-sm text-slate-800 truncate">{inst.certificate}</span>
+                                      <span className="text-xs text-slate-500 truncate flex items-center gap-1"><Paperclip className="w-3 h-3"/> {inst.certificateFile.name}</span>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="text-sm text-slate-400 italic flex items-center gap-2 p-2 border border-dashed border-slate-200 rounded-lg">
+                                    Sem anexo digital para o certificado atual.
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
+
+                          {inst.history && inst.history.length > 0 && (
+                            <div className="mt-6 pt-5 border-t border-slate-100">
+                              <h5 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                <History className="w-3.5 h-3.5" /> Histórico de Relatórios
+                              </h5>
+                              
+                              <div className="space-y-2.5 max-h-40 overflow-y-auto pr-1 custom-scrollbar">
+                                {inst.history.map((hist) => (
+                                  <div key={hist.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-100 group/hist hover:border-blue-200 transition-colors">
+                                    <div className="flex flex-col overflow-hidden pr-2">
+                                      <span className="text-xs font-bold text-slate-700 truncate">{hist.certificate || 'Sem nº'}</span>
+                                      <span className="text-[10px] text-slate-500 font-medium">Cal: {new Date(hist.calibrationDate).toLocaleDateString('pt-BR', {timeZone:'UTC'})}</span>
+                                    </div>
+                                    
+                                    {hist.certificateFile ? (
+                                      <div className="flex gap-1.5">
+                                        <a href={hist.certificateFile.url} target="_blank" rel="noreferrer" className="p-1.5 text-slate-400 hover:text-blue-600 bg-white border border-slate-200 rounded shadow-sm transition-colors" title="Visualizar"><Eye className="w-3.5 h-3.5" /></a>
+                                        <button onClick={() => handlePrintFile(hist.certificateFile.url)} className="p-1.5 text-slate-400 hover:text-slate-800 bg-white border border-slate-200 rounded shadow-sm transition-colors" title="Imprimir"><Printer className="w-3.5 h-3.5" /></button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-[10px] text-slate-400 italic pr-2">Sem ficheiro</span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      };
+
+      const analyticsTabs = [ { id: 'global', label: 'Visão Geral' }, ...CATEGORIES ];
+      const currentStats = { calibrado: 0, prestes: 0, vencido: 0, emCalibracao: 0, total: 0 };
+      const instrumentsInView = analyticsTab === 'global' ? instruments : instruments.filter(i => i.categoryId === analyticsTab);
+
+      instrumentsInView.forEach(inst => {
+        const status = getStatus(inst);
+        if (status.label === 'Calibrado') currentStats.calibrado++;
+        else if (status.label === 'Prestes a Vencer') currentStats.prestes++;
+        else if (status.label === 'Vencido') currentStats.vencido++;
+        else if (status.label === 'Em Calibração') currentStats.emCalibracao++;
+        currentStats.total++;
+      });
+
+      const percentCalibrado = currentStats.total ? Math.round((currentStats.calibrado / currentStats.total) * 100) : 0;
+      const strokeDasharray = `${percentCalibrado} ${100 - percentCalibrado}`;
+      const donutColor = percentCalibrado >= 90 ? '#10B981' : percentCalibrado >= 75 ? '#F59E0B' : '#EF4444';
+
+      const categoryStats = CATEGORIES.map(cat => {
+        const stats = { calibrado: 0, prestes: 0, vencido: 0, emCalibracao: 0, total: 0 };
+        instruments.filter(i => i.categoryId === cat.id).forEach(inst => {
+          const s = getStatus(inst);
+          if (s.label === 'Calibrado') stats.calibrado++;
+          else if (s.label === 'Prestes a Vencer') stats.prestes++;
+          else if (s.label === 'Vencido') stats.vencido++;
+          else if (s.label === 'Em Calibração') stats.emCalibracao++;
+          stats.total++;
+        });
+        return { ...cat, stats };
+      });
+
+      const actionableInstruments = analyticsTab !== 'global' 
+        ? instrumentsInView.filter(i => {
+            const s = getStatus(i).label;
+            return s === 'Vencido' || s === 'Prestes a Vencer';
+          })
+        : [];
+
+      const modalInstruments = instrumentsInView.filter(i => getStatus(i).label === selectedGlobalStatus);
+
+      return (
+        <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans selection:bg-blue-100 selection:text-blue-900">
+          <datalist id="metrology-options">
+            <option value="0.1" />
+            <option value="0.05" />
+            <option value="0.02" />
+            <option value="0.01" />
+            <option value="0.005" />
+            <option value="0.002" />
+            <option value="0.001" />
+          </datalist>
+
+          <nav className="bg-white border-b border-slate-200/80 shadow-sm sticky top-0 z-30 print:hidden">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="bg-gradient-to-br from-blue-600 to-indigo-600 p-2 rounded-xl shadow-inner">
+                  <Wrench className="w-5 h-5 text-white" />
+                </div>
+                <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-900 to-indigo-800">
+                  MetroControl
+                </span>
+              </div>
+
+              <div className="hidden md:flex space-x-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/50">
+                <button 
+                  onClick={() => setCurrentView('dashboard')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${currentView === 'dashboard' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'}`}
+                >
+                  <LayoutDashboard className="w-4 h-4" /> Instrumentos
+                </button>
+                <button 
+                  onClick={() => setCurrentView('certificates')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${currentView === 'certificates' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'}`}
+                >
+                  <FileText className="w-4 h-4" /> Certificados
+                </button>
+                <button 
+                  onClick={() => setCurrentView('analytics')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${currentView === 'analytics' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'}`}
+                >
+                  <PieChart className="w-4 h-4" /> Estatísticas
+                </button>
+              </div>
+
+              <button 
+                onClick={() => { setCurrentView('dashboard'); openModal(); }}
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white px-4 py-2 rounded-xl font-medium transition-all shadow-sm hover:shadow"
+              >
+                <Plus className="w-4 h-4" />
+                <span className="hidden sm:inline">Cadastrar</span>
+              </button>
+            </div>
+          </nav>
+
+          <div className="md:hidden bg-white border-b border-slate-200 flex justify-center p-2 gap-2 overflow-x-auto custom-scrollbar print:hidden">
+              <button 
+                onClick={() => setCurrentView('dashboard')}
+                className={`flex-1 flex justify-center items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${currentView === 'dashboard' ? 'bg-blue-50 text-blue-700 border border-blue-100' : 'text-slate-600'}`}
+              >
+                <LayoutDashboard className="w-4 h-4" /> Instrumentos
+              </button>
+              <button 
+                onClick={() => setCurrentView('certificates')}
+                className={`flex-1 flex justify-center items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${currentView === 'certificates' ? 'bg-blue-50 text-blue-700 border border-blue-100' : 'text-slate-600'}`}
+              >
+                <FileText className="w-4 h-4" /> Certificados
+              </button>
+              <button 
+                onClick={() => setCurrentView('analytics')}
+                className={`flex-1 flex justify-center items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${currentView === 'analytics' ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' : 'text-slate-600'}`}
+              >
+                <PieChart className="w-4 h-4" /> Estatísticas
+              </button>
+          </div>
+
+          <main className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            
+            <div className="flex flex-col lg:flex-row gap-6 justify-between items-start lg:items-center mb-8 print:hidden">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900">
+                  {currentView === 'certificates' ? 'Galeria de Certificados' : currentView === 'analytics' ? 'Painel de Controlo' : 'Gestão de Equipamentos'}
+                </h2>
+                <p className="text-slate-500 mt-1">
+                  {currentView === 'certificates' 
+                    ? 'Visualize os relatórios atuais e o histórico de calibração.' 
+                    : currentView === 'analytics' ? 'Visão global de saúde metrológica e gestão de prioridades.'
+                    : 'Controle de calibrações, parâmetros metrológicos e validade.'}
+                </p>
+              </div>
+
+              {currentView !== 'analytics' && (
+                <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                  <div className="relative w-full sm:w-72 lg:w-80">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Search className="h-4 w-4 text-slate-400" />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Buscar instrumento, ID ou medida..."
+                      className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-xl leading-5 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-shadow shadow-sm"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {currentView !== 'analytics' && (
+              <div className="mb-6 flex overflow-x-auto custom-scrollbar pb-3 gap-2 print:hidden">
+                {CATEGORIES.map((category) => {
+                  const count = instruments.filter(i => i.categoryId === category.id).length;
+                  const isActive = activeTab === category.id && activeSetTags.length === 0;
+                  return (
+                    <button
+                      key={category.id}
+                      onClick={() => {
+                        setActiveTab(category.id);
+                        setActiveSetTags([]); 
+                        setSearchTerm('');
+                      }}
+                      className={`
+                        whitespace-nowrap py-2 px-4 rounded-full font-medium text-sm flex items-center gap-2 transition-all duration-200 border
+                        ${isActive 
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-md shadow-slate-900/10' 
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}
+                      `}
+                    >
+                      {category.label}
+                      <span className={`
+                        py-0.5 px-2 rounded-full text-xs font-bold
+                        ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}
+                      `}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeSetTags.length > 0 && currentView !== 'analytics' && (
+              <div className="mb-6 bg-indigo-50 border border-indigo-200 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in duration-300 shadow-sm print:hidden">
+                <div className="flex items-center gap-3 text-indigo-800">
+                  <div className="bg-white p-2 rounded-lg shadow-sm border border-indigo-100">
+                    <LinkIcon className="w-5 h-5 text-indigo-600" />
+                  </div>
+                  <div>
+                    <span className="text-sm font-bold block">Visão de Conjunto Vinculado</span>
+                    <span className="text-xs text-indigo-600 mt-0.5 block">
+                      Mostrando o instrumento principal <strong>{activeSetTags[0]}</strong> e os seus {activeSetTags.length - 1} acessório(s).
+                    </span>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setActiveSetTags([])}
+                  className="w-full sm:w-auto text-center text-indigo-700 hover:text-indigo-900 bg-white border border-indigo-200 hover:bg-indigo-50 px-5 py-2 rounded-xl text-sm font-bold transition-all shadow-sm active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <X className="w-4 h-4" /> Fechar Conjunto
+                </button>
+              </div>
+            )}
+
+            {currentView === 'analytics' ? (
+              <div className="animate-in fade-in duration-500 flex flex-col gap-6">
+                
+                <div className="bg-white px-6 py-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row items-center justify-between gap-4 relative overflow-hidden print:hidden">
+                  <div className="absolute top-0 left-0 w-1.5 h-full bg-indigo-500"></div>
+                  
+                  <div className="flex items-center gap-3 w-full md:w-auto">
+                    <div className="bg-indigo-50 p-2.5 rounded-xl"><Sliders className="w-5 h-5 text-indigo-600" /></div>
+                    <div>
+                      <h3 className="font-bold text-slate-800 text-sm">Parâmetro de Alerta</h3>
+                      <p className="text-xs text-slate-500">Aviso prévio para o status "Prestes a Vencer"</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
+                    <div className="flex items-center bg-slate-50 p-1.5 rounded-xl border border-slate-200 shadow-inner w-full sm:w-auto justify-between sm:justify-center">
+                      <button
+                        onClick={() => setAlertDays(prev => Math.max(1, (prev || 0) - 1))}
+                        className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:bg-white rounded-lg transition-all active:scale-95 shadow-sm border border-transparent hover:border-slate-200"
+                      >
+                        <Minus className="w-5 h-5" />
+                      </button>
+                      
+                      <div className="flex items-center justify-center px-4">
+                        <input
+                          type="number" min="1" max="365" 
+                          value={alertDays === '' ? '' : alertDays}
+                          onChange={(e) => setAlertDays(e.target.value === '' ? '' : parseInt(e.target.value))}
+                          onBlur={() => (!alertDays || alertDays < 1) && setAlertDays(30)}
+                          onFocus={(e) => e.target.select()}
+                          className="w-16 bg-transparent border-none focus:ring-0 font-black text-center text-indigo-700 text-xl p-0 hide-arrows"
+                        />
+                        <span className="text-sm font-bold text-indigo-400/70 select-none ml-1">dias</span>
+                      </div>
+
+                      <button
+                        onClick={() => setAlertDays(prev => Math.min(365, (prev || 0) + 1))}
+                        className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:bg-white rounded-lg transition-all active:scale-95 shadow-sm border border-transparent hover:border-slate-200"
+                      >
+                        <Plus className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    <div className="hidden sm:block w-px h-10 bg-slate-200"></div>
+
+                    <button
+                      onClick={printShippingReportSafe}
+                      className="w-full sm:w-auto bg-purple-600 hover:bg-purple-700 text-white px-5 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-95 group"
+                    >
+                      <Truck className="w-5 h-5 text-purple-200 group-hover:text-white transition-colors" />
+                      Gerar Relatório de Envio
+                    </button>
+
+                    <button
+                      onClick={() => setShowSchedule(true)}
+                      className="w-full sm:w-auto bg-slate-900 hover:bg-indigo-900 text-white px-5 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-95 group"
+                    >
+                      <ClipboardList className="w-5 h-5 text-indigo-300 group-hover:text-white transition-colors" />
+                      Cronograma Anual
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex overflow-x-auto custom-scrollbar pb-2 gap-2 print:hidden">
+                  {analyticsTabs.map((tab) => {
+                    const isActive = analyticsTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setAnalyticsTab(tab.id)}
+                        className={`whitespace-nowrap py-2.5 px-5 rounded-full font-bold text-sm transition-all duration-300 border ${
+                          isActive 
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-md transform scale-105' 
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {tab.id === 'global' && <Activity className="w-4 h-4 inline-block mr-2 -mt-0.5" />}
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 print:grid-cols-2">
+                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col items-center justify-center relative xl:col-span-1">
+                    <h4 className="absolute top-5 left-5 text-sm font-bold text-slate-800">Conformidade</h4>
+                    
+                    <div className="relative w-36 h-36 mt-8 flex items-center justify-center">
+                      <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90 drop-shadow-sm">
+                        <path className="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="3" />
+                        <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke={donutColor} strokeWidth="3" strokeDasharray={strokeDasharray} className="transition-all duration-1000 ease-out" />
+                      </svg>
+                      <div className="absolute flex flex-col items-center justify-center">
+                        <span className="text-3xl font-black text-slate-800">{percentCalibrado}%</span>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Saúde</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-4 text-center">De <strong>{currentStats.total}</strong> ferramentas analisadas.</p>
+                  </div>
+
+                  <div className="xl:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div 
+                      onClick={() => setSelectedGlobalStatus('Calibrado')}
+                      className="bg-gradient-to-br from-emerald-500 to-emerald-600 p-6 rounded-2xl shadow-md text-white flex flex-col justify-between relative overflow-hidden group cursor-pointer transform transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-emerald-500/20 active:scale-[0.98] print:break-inside-avoid"
+                    >
+                      <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
+                      <CheckCircle className="absolute -right-6 -bottom-6 w-32 h-32 text-white opacity-20 transform group-hover:scale-110 group-hover:-rotate-6 transition-all duration-500 pointer-events-none" />
+                      <div className="relative z-10">
+                        <p className="text-emerald-100 font-semibold text-sm uppercase tracking-wider mb-1">Calibrados</p>
+                        <h3 className="text-5xl font-black drop-shadow-sm">{currentStats.calibrado}</h3>
+                      </div>
+                    </div>
+
+                    <div 
+                      onClick={() => setSelectedGlobalStatus('Em Calibração')}
+                      className="bg-gradient-to-br from-purple-500 to-indigo-600 p-6 rounded-2xl shadow-md text-white flex flex-col justify-between relative overflow-hidden group cursor-pointer transform transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-purple-500/20 active:scale-[0.98] print:break-inside-avoid"
+                    >
+                      <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
+                      <Truck className="absolute -right-6 -bottom-6 w-32 h-32 text-white opacity-20 transform group-hover:scale-110 group-hover:-rotate-6 transition-all duration-500 pointer-events-none" />
+                      <div className="relative z-10">
+                        <p className="text-purple-100 font-semibold text-sm uppercase tracking-wider mb-1">Em Calibração</p>
+                        <h3 className="text-5xl font-black drop-shadow-sm">{currentStats.emCalibracao}</h3>
+                      </div>
+                    </div>
+
+                    <div 
+                      onClick={() => setSelectedGlobalStatus('Prestes a Vencer')}
+                      className="bg-gradient-to-br from-amber-400 to-amber-500 p-6 rounded-2xl shadow-md text-white flex flex-col justify-between relative overflow-hidden group cursor-pointer transform transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-amber-500/20 active:scale-[0.98] print:break-inside-avoid"
+                    >
+                      <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
+                      <Clock className="absolute -right-6 -bottom-6 w-32 h-32 text-white opacity-20 transform group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 pointer-events-none" />
+                      <div className="relative z-10">
+                        <p className="text-amber-100 font-semibold text-sm uppercase tracking-wider mb-1">Prestes a Vencer</p>
+                        <h3 className="text-5xl font-black drop-shadow-sm">{currentStats.prestes}</h3>
+                      </div>
+                    </div>
+
+                    <div 
+                      onClick={() => setSelectedGlobalStatus('Vencido')}
+                      className="bg-gradient-to-br from-red-500 to-rose-600 p-6 rounded-2xl shadow-md text-white flex flex-col justify-between relative overflow-hidden group cursor-pointer transform transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-red-500/20 active:scale-[0.98] print:break-inside-avoid"
+                    >
+                      <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
+                      <AlertCircle className="absolute -right-6 -bottom-6 w-32 h-32 text-white opacity-20 transform group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 pointer-events-none" />
+                      <div className="relative z-10">
+                        <p className="text-red-100 font-semibold text-sm uppercase tracking-wider mb-1">Vencidos</p>
+                        <h3 className="text-5xl font-black drop-shadow-sm">{currentStats.vencido}</h3>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {analyticsTab === 'global' ? (
+                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 mt-2">
+                    <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+                      <BarChart2 className="w-5 h-5 text-indigo-500" /> Saúde por Categoria
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                      {categoryStats.map(cat => {
+                        if (cat.stats.total === 0) return null;
+                        const pCalibrado = Math.round((cat.stats.calibrado / cat.stats.total) * 100);
+                        const pPrestes = Math.round((cat.stats.prestes / cat.stats.total) * 100);
+                        const pVencido = Math.round((cat.stats.vencido / cat.stats.total) * 100);
+                        const pEmCalibracao = Math.round((cat.stats.emCalibracao / cat.stats.total) * 100);
+
+                        return (
+                          <div key={cat.id} className="border border-slate-200 bg-white p-5 rounded-2xl shadow-sm hover:shadow-xl hover:border-indigo-300 hover:-translate-y-1 transition-all duration-300 cursor-pointer group" onClick={() => setAnalyticsTab(cat.id)}>
+                            <div className="flex justify-between items-start mb-4">
+                              <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl group-hover:bg-indigo-600 group-hover:text-white transition-colors shadow-sm border border-indigo-100 group-hover:border-indigo-600">
+                                  {cat.icon ? <cat.icon className="w-5 h-5" /> : <Wrench className="w-5 h-5" />}
+                                </div>
+                                <h4 className="font-bold text-slate-800 group-hover:text-indigo-700 transition-colors">{cat.label}</h4>
+                              </div>
+                              <span className="text-xs font-black text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 group-hover:bg-indigo-50 group-hover:text-indigo-700 transition-colors">{cat.stats.total} un</span>
+                            </div>
+                            
+                            <div className="w-full h-2 flex rounded-full overflow-hidden mb-4 bg-slate-100 shadow-inner">
+                              {pCalibrado > 0 && <div style={{width: `${pCalibrado}%`}} className="bg-emerald-500 transition-all duration-1000"></div>}
+                              {pEmCalibracao > 0 && <div style={{width: `${pEmCalibracao}%`}} className="bg-purple-500 transition-all duration-1000"></div>}
+                              {pPrestes > 0 && <div style={{width: `${pPrestes}%`}} className="bg-amber-400 transition-all duration-1000"></div>}
+                              {pVencido > 0 && <div style={{width: `${pVencido}%`}} className="bg-red-500 transition-all duration-1000"></div>}
+                            </div>
+
+                            <div className="flex justify-between text-[10px] font-bold">
+                              <span className="text-emerald-600 flex items-center gap-1.5" title="Calibrados"><div className="w-2 h-2 rounded-full bg-emerald-500 shadow-sm"></div>{cat.stats.calibrado}</span>
+                              <span className="text-purple-600 flex items-center gap-1.5" title="Em Calibração"><div className="w-2 h-2 rounded-full bg-purple-500 shadow-sm"></div>{cat.stats.emCalibracao}</span>
+                              <span className="text-amber-600 flex items-center gap-1.5" title="Prestes a Vencer"><div className="w-2 h-2 rounded-full bg-amber-400 shadow-sm"></div>{cat.stats.prestes}</span>
+                              <span className="text-red-600 flex items-center gap-1.5" title="Vencidos"><div className="w-2 h-2 rounded-full bg-red-500 shadow-sm"></div>{cat.stats.vencido}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 mt-2 overflow-hidden print:hidden">
+                    <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/30">
+                      <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <AlertCircle className="w-5 h-5 text-amber-500" /> Atenção Necessária ({actionableInstruments.length})
+                      </h3>
+                      <p className="text-sm text-slate-500">Ferramentas que precisam ser enviadas para calibração.</p>
+                    </div>
+                    
+                    {actionableInstruments.length > 0 ? (
+                      <div className="divide-y divide-slate-100">
+                        {actionableInstruments.map(inst => {
+                          const status = getStatus(inst);
+                          return (
+                            <div 
+                              key={inst.id} 
+                              onClick={() => {
+                                setSearchTerm(inst.identification);
+                                setCurrentView('dashboard');
+                                setActiveSetTags([]);
+                              }}
+                              className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-blue-50/50 transition-colors cursor-pointer group"
+                            >
+                              <div className="flex items-start gap-4">
+                                <div className={`p-2.5 rounded-full mt-0.5 ${status.label === 'Vencido' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
+                                  {status.label === 'Vencido' ? <AlertCircle className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+                                </div>
+                                <div>
+                                  <h4 className="font-bold text-slate-900 group-hover:text-blue-700 transition-colors">{inst.name} <span className="font-mono text-xs ml-2 px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded group-hover:bg-blue-100 group-hover:text-blue-800 transition-colors">{inst.identification}</span></h4>
+                                  <div className="flex items-center gap-3 mt-1.5 text-sm">
+                                    <span className="text-slate-500">Vencimento: <strong className="text-slate-800">{new Date(inst.dueDate).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</strong></span>
+                                    <span className="text-slate-300">|</span>
+                                    <span className="text-slate-500">Certificado Atual: <strong className="text-slate-800">{inst.certificate || 'N/A'}</strong></span>
+                                  </div>
+                                </div>
+                              </div>
+                              
+                              <div className="flex items-center gap-3 mt-2 sm:mt-0 w-full sm:w-auto">
+                                <button
+                                  onClick={(e) => toggleCalibrationStatus(e, inst.id, inst.inCalibration)}
+                                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white rounded-xl text-sm font-bold transition-colors shadow-sm"
+                                  title="Marcar como enviado para o laboratório"
+                                >
+                                  <Truck className="w-4 h-4" /> Enviar
+                                </button>
+                                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 text-slate-400 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm">
+                                  <ChevronRight className="w-5 h-5" />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="p-12 text-center flex flex-col items-center">
+                        <div className="bg-emerald-50 text-emerald-500 w-16 h-16 rounded-full flex items-center justify-center mb-4">
+                          <CheckCircle className="w-8 h-8" />
+                        </div>
+                        <h4 className="text-lg font-bold text-slate-800">Tudo em dia nesta categoria!</h4>
+                        <p className="text-slate-500 mt-1 max-w-sm">Nenhum instrumento está pendente de envio.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : currentView === 'certificates' ? (
+              <CertificatesGallery />
+            ) : (
+              <div className="animate-in fade-in duration-500">
+                <div className="bg-white shadow-sm border border-slate-200 rounded-2xl overflow-hidden">
+                  {filteredInstruments.length > 0 ? (
+                    <div className="overflow-x-auto custom-scrollbar">
+                      <table className="min-w-[1200px] w-full divide-y divide-slate-100">
+                        <thead className="bg-slate-50/50">
+                          <tr>
+                            <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-[20%]">
+                              Instrumento
+                            </th>
+                            <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-[15%]">
+                              Metrologia
+                            </th>
+                            <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-[15%]">
+                              Certificado & Anexo
+                            </th>
+                            <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-[15%]">
+                              Ciclo
+                            </th>
+                            <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-[10%]">
+                              Status
+                            </th>
+                            <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-[15%]">
+                              Observações
+                            </th>
+                            <th scope="col" className="px-6 py-4 text-right text-xs font-bold text-slate-500 uppercase tracking-wider w-[10%]">
+                              Ações
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-slate-100">
+                          {filteredInstruments.map((instrument) => {
+                            const status = getStatus(instrument);
+                            const isHighlighted = highlightedTag === instrument.identification;
+                            
+                            return (
+                              <tr 
+                                key={instrument.id} 
+                                id={`inst-${instrument.identification}`} 
+                                className={`transition-all duration-500 group ${
+                                  isHighlighted 
+                                    ? 'bg-amber-100/80 shadow-md relative z-10 ring-2 ring-amber-400 ring-inset' 
+                                    : 'hover:bg-slate-50/60'
+                                }`}
+                              >
+                                <td className="px-6 py-4">
+                                  <div className="flex items-start gap-3">
+                                    <div className={`p-2.5 rounded-xl transition-colors mt-1 ${isHighlighted ? 'bg-amber-200 text-amber-800' : 'bg-slate-100 text-slate-500 group-hover:bg-blue-50 group-hover:text-blue-600'}`}>
+                                      <Settings className="w-5 h-5" />
+                                    </div>
+                                    <div className="flex-1">
+                                      <div className="text-sm font-bold text-slate-900">{instrument.name}</div>
+                                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                                        <span className="text-xs text-slate-500 font-mono bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">{instrument.identification}</span>
+                                        {instrument.capacity && (
+                                          <span className="text-xs font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/60">
+                                            {instrument.capacity}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <LinkedTagsDisplay inst={instrument} />
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-6 py-4">
+                                  <div className="flex flex-col gap-1.5">
+                                    <div className="text-xs flex items-center gap-1.5" title="Precisão / Resolução">
+                                      <Target className="w-3.5 h-3.5 text-slate-400" />
+                                      <span className="text-slate-500">Prec:</span>
+                                      <span className="font-semibold text-slate-800">{instrument.precision || '-'}</span>
+                                    </div>
+                                    <div className="text-xs flex items-center gap-1.5" title="Incerteza de Medição">
+                                      <Target className="w-3.5 h-3.5 text-slate-400 opacity-50" />
+                                      <span className="text-slate-500">Inc:</span>
+                                      <span className="font-semibold text-slate-800">{instrument.uncertainty ? `± ${instrument.uncertainty}` : '-'}</span>
+                                    </div>
+                                  </div>
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  <div className="flex flex-col gap-1.5">
+                                    <span className="text-sm font-medium text-slate-700">{instrument.certificate || '-'}</span>
+                                    {instrument.certificateFile ? (
+                                      <a 
+                                        href={instrument.certificateFile.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1.5 text-xs text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-md border border-blue-200 w-fit transition-colors cursor-pointer group/link"
+                                      >
+                                        <Paperclip className="w-3.5 h-3.5 text-blue-500 group-hover/link:text-blue-700" /> 
+                                        Ver Anexo
+                                      </a>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">Sem anexo</span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-6 py-4">
+                                  <div className="flex flex-col gap-1.5">
+                                    <div className="text-xs flex items-center gap-2">
+                                      <span className="text-slate-400 uppercase tracking-wider text-[10px] w-6">Cal</span>
+                                      <span className="font-medium text-slate-700">{new Date(instrument.calibrationDate).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</span>
+                                    </div>
+                                    <div className="text-xs flex items-center gap-2">
+                                      <span className="text-slate-400 uppercase tracking-wider text-[10px] w-6">Ven</span>
+                                      <span className="font-bold text-slate-900">{new Date(instrument.dueDate).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</span>
+                                    </div>
+                                  </div>
+                                </td>
+                                
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <span className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${status.color}`}>
+                                    <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`}></span>
+                                    {status.label}
+                                  </span>
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  {instrument.observations ? (
+                                    <div className="text-xs text-slate-600 line-clamp-2" title={instrument.observations}>
+                                      {instrument.observations}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-slate-400 italic">Nenhuma anotação</span>
+                                  )}
+                                </td>
+
+                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                  <div className="flex items-center justify-end gap-1">
+                                    
+                                    <button 
+                                      type="button" 
+                                      onClick={(e) => toggleCalibrationStatus(e, instrument.id, instrument.inCalibration)}
+                                      className={`p-2 rounded-lg transition-colors ${instrument.inCalibration ? 'text-purple-600 bg-purple-100 hover:bg-purple-200' : 'text-slate-400 hover:text-purple-600 hover:bg-purple-50'}`}
+                                      title={instrument.inCalibration ? "Desmarcar envio (Reverter)" : "Marcar como Enviado para Calibração"}
+                                    >
+                                      {instrument.inCalibration ? <Truck className="w-4 h-4" /> : <Truck className="w-4 h-4" />}
+                                    </button>
+
+                                    <button 
+                                      type="button" onClick={() => openModal(instrument, true)}
+                                      className="text-slate-400 hover:text-emerald-600 p-2 hover:bg-emerald-50 rounded-lg transition-colors" title="Renovar Calibração (Arquiva o Atual)"
+                                    >
+                                      <RotateCw className="w-4 h-4" />
+                                    </button>
+                                    <button 
+                                      type="button" onClick={() => openModal(instrument)}
+                                      className="text-slate-400 hover:text-blue-600 p-2 hover:bg-blue-50 rounded-lg transition-colors" title="Editar Dados (Correção)"
+                                    >
+                                      <Edit2 className="w-4 h-4" />
+                                    </button>
+                                    <button 
+                                      type="button" onClick={() => confirmDelete(instrument.id)}
+                                      className="text-slate-400 hover:text-red-600 p-2 hover:bg-red-50 rounded-lg transition-colors" title="Excluir"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="text-center py-20 px-4">
+                      <div className="bg-slate-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100">
+                        <Search className="w-8 h-8 text-slate-400" />
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900 mb-1">Nenhum instrumento encontrado</h3>
+                      <p className="text-slate-500 mb-6 max-w-sm mx-auto text-sm">A sua pesquisa ou filtro atual não encontrou resultados.</p>
+                      <button 
+                        onClick={() => openModal()}
+                        className="inline-flex items-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl font-medium hover:bg-slate-800 transition-all shadow-sm"
+                      >
+                        <Plus className="w-4 h-4" /> Novo Instrumento
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* Modal de Formulário Aprimorado */}
+          {isModalOpen && (
+            <div className="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+              <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" onClick={closeModal} aria-hidden="true"></div>
+
+                <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+                <div className="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl w-full border border-slate-200">
+                  <div className={`border-b px-6 py-5 flex justify-between items-center ${isRenewing ? 'bg-emerald-50 border-emerald-100' : 'bg-slate-50 border-slate-200'}`}>
+                    <div className="flex items-center gap-3">
+                      <div className={`p-2 rounded-lg shadow-sm border bg-white ${isRenewing ? 'border-emerald-200' : 'border-slate-200'}`}>
+                        {isRenewing ? <RotateCw className="w-5 h-5 text-emerald-600" /> : <Settings className="w-5 h-5 text-blue-600" />}
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold text-slate-900 leading-tight" id="modal-title">
+                          {isRenewing ? 'Renovar Calibração' : editingId ? 'Editar Instrumento' : 'Cadastrar Instrumento'}
+                        </h3>
+                        {isRenewing && <p className="text-xs text-emerald-700 font-medium">O certificado atual será arquivado no histórico.</p>}
+                      </div>
+                    </div>
+                    <button onClick={closeModal} className="text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 p-2 rounded-full transition-colors">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  
+                  <div className="px-6 py-6">
+                    <form onSubmit={handleSubmit}>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                        
+                        {/* Coluna 1: Dados do Instrumento e Metrologia */}
+                        <div className="space-y-6">
+                          
+                          {/* Sub-bloco Identificação */}
+                          <div>
+                            <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-2 mb-4">Identificação</h4>
+                            
+                            <div className="space-y-4">
+                              <div>
+                                <label htmlFor="categoryId" className="block text-sm font-bold text-slate-700 mb-1.5">Categoria</label>
+                                <select
+                                  name="categoryId" id="categoryId" required disabled={isRenewing}
+                                  value={formData.categoryId} onChange={handleInputChange}
+                                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                                >
+                                  {CATEGORIES.map(cat => (
+                                    <option key={cat.id} value={cat.id}>{cat.label}</option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div>
+                                <label htmlFor="name" className="block text-sm font-bold text-slate-700 mb-1.5">Nome do Instrumento</label>
+                                <input
+                                  type="text" name="name" id="name" required placeholder="Ex: Micrômetro Externo" disabled={isRenewing}
+                                  value={formData.name} onChange={handleInputChange}
+                                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                                />
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                  <label htmlFor="identification" className="block text-sm font-bold text-slate-700 mb-1.5">TAG / Código</label>
+                                  <input
+                                    type="text" name="identification" id="identification" required placeholder="Ex: MC-03" disabled={isRenewing}
+                                    value={formData.identification} onChange={handleInputChange}
+                                    className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono uppercase disabled:bg-slate-100 disabled:text-slate-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label htmlFor="capacity" className="block text-sm font-bold text-slate-700 mb-1.5">Faixa / Medida</label>
+                                  <input
+                                    type="text" name="capacity" id="capacity" placeholder="Ex: 0-25mm" disabled={isRenewing}
+                                    value={formData.capacity || ''} onChange={handleInputChange}
+                                    className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* CAMPO DE VÍNCULOS */}
+                              {(formData.categoryId === 'micrometros' || formData.categoryId === 'hastes') && (
+                                <div>
+                                  <label htmlFor="linkedTags" className="block text-sm font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                    <LinkIcon className="w-4 h-4 text-indigo-500" /> Vínculos (TAGs separadas por vírgula)
+                                  </label>
+                                  <input
+                                    type="text" name="linkedTags" id="linkedTags" placeholder="Ex: HP-25, HP-50" disabled={isRenewing}
+                                    value={formData.linkedTags || ''} onChange={handleInputChange}
+                                    className="w-full border border-indigo-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-mono uppercase bg-indigo-50/30 disabled:bg-slate-100 disabled:text-slate-500"
+                                  />
+                                  <p className="text-[10px] text-slate-500 mt-1">Cria atalhos rápidos entre instrumentos.</p>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Sub-bloco Metrologia */}
+                          <div>
+                            <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-2 mb-4">Metrologia (Para Auditoria)</h4>
+                            
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label htmlFor="precision" className="block text-sm font-bold text-slate-700 mb-1.5">Precisão / Resolução</label>
+                                <input
+                                  type="text" name="precision" id="precision" list="metrology-options" disabled={isRenewing}
+                                  placeholder="Ex: 0.01 ou 0.001"
+                                  value={formData.precision} onChange={handleInputChange}
+                                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm disabled:bg-slate-100 disabled:text-slate-500"
+                                />
+                              </div>
+                              <div>
+                                <label htmlFor="uncertainty" className="block text-sm font-bold text-slate-700 mb-1.5">Incerteza (±)</label>
+                                <input
+                                  type="text" name="uncertainty" id="uncertainty" list="metrology-options" disabled={isRenewing}
+                                  placeholder="Ex: 0.005"
+                                  value={formData.uncertainty} onChange={handleInputChange}
+                                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm disabled:bg-slate-100 disabled:text-slate-500"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                        </div>
+
+                        {/* Coluna 2: Calibração e Certificado */}
+                        <div className="space-y-6">
+                          <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-2">Nova Calibração & Anexo</h4>
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="calibrationDate" className="block text-sm font-bold text-slate-700 mb-1.5">Data Calibração</label>
+                              <input
+                                type="date" name="calibrationDate" id="calibrationDate" required
+                                value={formData.calibrationDate} onChange={handleInputChange}
+                                className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm"
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="validityYears" className="block text-sm font-bold text-slate-700 mb-1.5">Validade (Anos)</label>
+                              <input
+                                type="number" min="1" name="validityYears" id="validityYears" required placeholder="Anos"
+                                value={formData.validityYears} onChange={handleInputChange}
+                                className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <label htmlFor="dueDate" className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wider">Próximo Vencimento</label>
+                            <input
+                              type="date" name="dueDate" id="dueDate" required
+                              value={formData.dueDate} onChange={handleInputChange}
+                              className="w-full bg-transparent border-none p-0 focus:ring-0 text-slate-900 font-bold"
+                            />
+                          </div>
+
+                          {/* Área de Upload do Certificado */}
+                          <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100">
+                            <label htmlFor="certificate" className="block text-sm font-bold text-slate-700 mb-1.5">Nº do Certificado</label>
+                            <input
+                              type="text" name="certificate" id="certificate" required placeholder="Ex: CERT-12345"
+                              value={formData.certificate} onChange={handleInputChange}
+                              className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 mb-3 bg-white"
+                            />
+                            
+                            <div className="mt-2">
+                              <span className="block text-sm font-bold text-slate-700 mb-1.5">Anexo (PDF)</span>
+                              {formData.certificateFile ? (
+                                <div className="flex items-center justify-between bg-white border border-blue-200 p-2.5 rounded-lg shadow-sm">
+                                  <div className="flex items-center gap-2 overflow-hidden">
+                                    <FileText className="w-5 h-5 text-red-500 flex-shrink-0" />
+                                    <span className="text-sm font-medium text-slate-700 truncate">{formData.certificateFile.name}</span>
+                                  </div>
+                                  <button type="button" onClick={removeFile} className="text-slate-400 hover:text-red-500 p-1">
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div>
+                                  <input 
+                                    type="file" id="fileUpload" accept=".pdf" className="hidden" 
+                                    ref={fileInputRef} onChange={handleFileUpload} 
+                                  />
+                                  <button 
+                                    type="button" onClick={() => fileInputRef.current?.click()}
+                                    className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-blue-300 bg-white hover:bg-blue-50 text-blue-600 px-4 py-3 rounded-xl font-medium transition-colors text-sm"
+                                  >
+                                    <UploadCloud className="w-5 h-5" />
+                                    Selecionar ficheiro PDF
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                        </div>
+
+                        {/* Observações */}
+                        <div className="md:col-span-2 mt-2">
+                          <label htmlFor="observations" className="block text-sm font-bold text-slate-700 mb-1.5">Observações Adicionais</label>
+                          <textarea
+                            name="observations" id="observations" rows="2" placeholder="Local de uso, estado, etc..."
+                            value={formData.observations} onChange={handleInputChange}
+                            className="w-full border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none bg-slate-50 focus:bg-white"
+                          ></textarea>
+                        </div>
+
+                      </div>
+                      
+                      <div className="mt-8 flex justify-end gap-3 pt-5 border-t border-slate-200">
+                        <button
+                          type="button" onClick={closeModal}
+                          className="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-200"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          className={`px-8 py-2.5 border border-transparent text-white rounded-xl font-medium transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                            isRenewing ? 'bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500' : 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500'
+                          }`}
+                        >
+                          {isRenewing ? 'Salvar Nova Calibração' : editingId ? 'Atualizar Instrumento' : 'Salvar Novo'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal de Exclusão */}
+          {itemToDelete && (
+            <div className="fixed inset-0 z-[60] overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+              <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" onClick={cancelDelete} aria-hidden="true"></div>
+                <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+                <div className="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-sm w-full border border-slate-200 p-8 relative z-10">
+                  <div className="flex items-center justify-center w-14 h-14 mx-auto bg-red-100 rounded-full mb-5"><Trash2 className="w-7 h-7 text-red-600" /></div>
+                  <h3 className="text-xl font-bold text-center text-slate-900 mb-2">Excluir Equipamento</h3>
+                  <p className="text-center text-slate-500 mb-8 text-sm leading-relaxed">Tem certeza que deseja excluir este item? Os dados do certificado e todo o histórico também serão removidos. Esta ação não pode ser desfeita.</p>
+                  <div className="flex justify-center gap-3">
+                    <button type="button" onClick={cancelDelete} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl font-medium hover:bg-slate-50 transition-colors w-full">Não</button>
+                    <button type="button" onClick={executeDelete} className="px-5 py-2.5 bg-red-600 border border-transparent text-white rounded-xl font-medium hover:bg-red-700 transition-colors w-full shadow-sm">Sim</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL DE RESUMO (VISÃO GERAL POR STATUS) */}
+          {selectedGlobalStatus && (
+            <div className="fixed inset-0 z-[60] overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+              <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onClick={() => setSelectedGlobalStatus(null)} aria-hidden="true"></div>
+                <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+                <div className="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-3xl w-full">
+                  
+                  {(() => {
+                    let bgColors = 'bg-slate-100 text-slate-800';
+                    let Icon = AlertCircle;
+                    if (selectedGlobalStatus === 'Calibrado') { bgColors = 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white'; Icon = CheckCircle; }
+                    else if (selectedGlobalStatus === 'Em Calibração') { bgColors = 'bg-gradient-to-r from-purple-500 to-indigo-600 text-white'; Icon = Truck; }
+                    else if (selectedGlobalStatus === 'Prestes a Vencer') { bgColors = 'bg-gradient-to-r from-amber-400 to-amber-500 text-white'; Icon = Clock; }
+                    else if (selectedGlobalStatus === 'Vencido') { bgColors = 'bg-gradient-to-r from-red-500 to-rose-600 text-white'; Icon = AlertCircle; }
+
+                    return (
+                      <div className={`${bgColors} px-6 py-5 flex justify-between items-center shadow-sm relative overflow-hidden`}>
+                        <div className="absolute -right-4 -top-4 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
+                        <div className="flex items-center gap-3 relative z-10">
+                          <div className="p-2.5 rounded-xl bg-white/20 backdrop-blur-sm shadow-inner"><Icon className="w-6 h-6" /></div>
+                          <div>
+                            <h3 className="text-xl font-bold leading-tight flex items-center gap-2">
+                              {analyticsTabs.find(t => t.id === analyticsTab)?.label} 
+                              <ChevronRight className="w-4 h-4 opacity-70" /> 
+                              {selectedGlobalStatus}
+                            </h3>
+                            <p className="text-sm font-medium opacity-90">{modalInstruments.length} instrumento(s) nesta seleção.</p>
+                          </div>
+                        </div>
+                        <button onClick={() => setSelectedGlobalStatus(null)} className="text-white/80 hover:text-white hover:bg-white/20 p-2 rounded-full transition-colors relative z-10">
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="px-6 py-6 max-h-[60vh] overflow-y-auto custom-scrollbar bg-slate-50/50">
+                    {modalInstruments.length > 0 ? (
+                      <div className="space-y-3">
+                        {modalInstruments.map(inst => {
+                          const status = getStatus(inst);
+                          return (
+                            <div 
+                              key={inst.id} 
+                              onClick={() => { setSearchTerm(inst.identification); setCurrentView('dashboard'); setSelectedGlobalStatus(null); }}
+                              className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/50 hover:shadow-md transition-all cursor-pointer group"
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className={`hidden sm:flex p-2.5 rounded-full ${status.color.split(' ')[0]} ${status.color.split(' ')[1]}`}>
+                                  <status.icon className="w-5 h-5" />
+                                </div>
+                                <div>
+                                  <h4 className="font-bold text-slate-800 flex items-center flex-wrap gap-2 group-hover:text-blue-700 transition-colors">
+                                    {inst.name} 
+                                    <span className="text-xs bg-slate-100 border border-slate-200 text-slate-600 px-2 py-0.5 rounded font-mono group-hover:bg-blue-100 group-hover:text-blue-800 group-hover:border-blue-200 transition-colors">{inst.identification}</span>
+                                  </h4>
+                                  <div className="text-xs text-slate-500 mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                                    <span>Vencimento: <strong className="text-slate-800">{new Date(inst.dueDate).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</strong></span>
+                                    <span className="hidden sm:inline text-slate-300">|</span>
+                                    <span>Certificado: <strong className="text-slate-800">{inst.certificate}</strong></span>
+                                  </div>
+                                </div>
+                              </div>
+                              
+                              <div className="flex items-center gap-3 mt-4 sm:mt-0 w-full sm:w-auto">
+                                {selectedGlobalStatus !== 'Calibrado' && (
+                                  <button 
+                                    onClick={(e) => toggleCalibrationStatus(e, inst.id, inst.inCalibration)} 
+                                    className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-sm border ${
+                                      inst.inCalibration 
+                                        ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-600 hover:text-white' 
+                                        : 'bg-white text-slate-700 border-slate-200 hover:bg-purple-600 hover:text-white hover:border-purple-600'
+                                    }`}
+                                    title={inst.inCalibration ? "Desmarcar e voltar à lista" : "Marcar como Enviado ao Laboratório"}
+                                  >
+                                    {inst.inCalibration ? <><Truck className="w-4 h-4"/> Reverter</> : <><Truck className="w-4 h-4"/> Enviar</>}
+                                  </button>
+                                )}
+                                
+                                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 text-slate-400 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm">
+                                  <ChevronRight className="w-5 h-5" />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-center py-10 px-4">
+                        <div className="bg-slate-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <CheckCircle className="w-8 h-8 text-slate-400" />
+                        </div>
+                        <h4 className="text-lg font-bold text-slate-800">Nada para mostrar aqui!</h4>
+                        <p className="text-sm text-slate-500 mt-1">Ótimo trabalho. Não existem instrumentos com este status no momento.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL DO CRONOGRAMA ANUAL (VISÃO DE AUDITORIA) */}
+          {showSchedule && (
+            <div className="fixed inset-0 z-[70] overflow-hidden flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-sm print:absolute print:inset-0 print:bg-white print:overflow-visible" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[1400px] h-[95vh] flex flex-col border border-slate-200 overflow-hidden relative animate-in zoom-in-95 duration-200 print:shadow-none print:border-none print:h-auto print:block">
+                  
+                  <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 flex justify-between items-center shrink-0 print:hidden">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg shadow-sm border border-indigo-200">
+                        <Calendar className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-900 leading-none">
+                          Cronograma: {(() => {
+                            const str = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+                            return str.charAt(0).toUpperCase() + str.slice(1);
+                          })()}
+                        </h3>
+                        <p className="text-xs text-slate-500 font-medium mt-1">Previsão de vencimentos e certificados ({instruments.length} instrumentos)</p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-2">
+                      <button 
+                        onClick={printScheduleSafe}
+                        className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors shadow-sm"
+                      >
+                        <Printer className="w-4 h-4" /> <span className="hidden sm:inline">Imprimir Relatório</span>
+                      </button>
+                      <button onClick={() => setShowSchedule(false)} className="text-slate-400 hover:text-slate-600 hover:bg-slate-200 p-2 rounded-lg transition-colors bg-white border border-slate-200 shadow-sm">
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+                  
+                  {/* Título Visível Apenas na Impressão */}
+                  <div className="hidden print:block mb-8 border-b-2 border-indigo-900 pb-2">
+                     <h1 className="text-2xl font-black text-indigo-900 uppercase">Cronograma Anual de Calibração</h1>
+                     <p className="text-sm text-slate-600 font-medium">Controle Oficial de Metrologia e Equipamentos - Gerado em: {new Date().toLocaleDateString('pt-BR')}</p>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto custom-scrollbar bg-white print:overflow-visible print:block">
+                    <div className="w-full">
+                      {(() => {
+                        const sortedInstruments = [...instruments]
+                          .filter(i => i.dueDate && !isNaN(new Date(i.dueDate).getTime()))
+                          .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+
+                        const grouped = sortedInstruments.reduce((acc, inst) => {
+                          if (!acc[inst.categoryId]) acc[inst.categoryId] = [];
+                          acc[inst.categoryId].push(inst);
+                          return acc;
+                        }, {});
+
+                        if (Object.keys(grouped).length === 0) {
+                          return <div className="p-8 text-center text-slate-500">Nenhum dado de calibração disponível com data válida.</div>;
+                        }
+
+                        return (
+                          <table className="w-full text-left border-collapse min-w-[600px] print:w-full">
+                            <thead className="sticky top-0 z-10 bg-slate-100 shadow-sm print:static print:bg-slate-200">
+                              <tr>
+                                <th className="px-4 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-[15%] print:border-b print:border-slate-400">TAG</th>
+                                <th className="px-4 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-[40%] print:border-b print:border-slate-400">Descrição</th>
+                                <th className="px-4 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-[15%] print:border-b print:border-slate-400">Certificado</th>
+                                <th className="px-4 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-[15%] print:border-b print:border-slate-400">Validade</th>
+                                <th className="px-4 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-[15%] print:border-b print:border-slate-400">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {CATEGORIES.map(cat => {
+                                const items = grouped[cat.id];
+                                if (!items || items.length === 0) return null;
+                                
+                                return (
+                                  <React.Fragment key={cat.id}>
+                                    <tr className="bg-indigo-50/70 border-y border-indigo-100 print:bg-slate-100 print:break-after-avoid">
+                                      <td colSpan="5" className="px-4 py-1.5">
+                                        <div className="flex items-center gap-2">
+                                          <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 print:bg-black"></div>
+                                          <span className="font-bold text-indigo-900 text-xs uppercase tracking-wider print:text-black">{cat.label}</span>
+                                          <span className="ml-1 text-[10px] font-medium text-indigo-500 print:text-slate-600">({items.length} un)</span>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                    
+                                    {items.map(inst => {
+                                      const status = getStatus(inst);
+                                      return (
+                                        <tr key={inst.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors print:break-inside-avoid print:border-slate-300">
+                                          <td className="px-4 py-1.5 font-mono font-bold text-xs text-slate-700 print:text-black">{inst.identification}</td>
+                                          <td className="px-4 py-1.5">
+                                            <div className="font-bold text-slate-800 text-xs leading-tight print:text-black">{inst.name}</div>
+                                            <div className="text-[10px] text-slate-500 mt-0.5 print:text-slate-700">{inst.capacity || 'Sem faixa'}</div>
+                                          </td>
+                                          <td className="px-4 py-1.5 text-xs font-medium text-slate-600 print:text-black">
+                                            {inst.certificate || <span className="text-slate-400 italic">S/ Cert.</span>}
+                                          </td>
+                                          <td className="px-4 py-1.5 text-xs font-bold text-slate-900 print:text-black">
+                                            {new Date(inst.dueDate).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}
+                                          </td>
+                                          <td className="px-4 py-1.5">
+                                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border ${status.color} print:border-slate-400 print:bg-transparent print:text-black`}>
+                                              {status.label}
+                                            </span>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </React.Fragment>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    // Inicializa o React na div "root"
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
